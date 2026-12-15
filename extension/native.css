@@ -1,0 +1,7 @@
+a:has(> .cg-file){position:relative}
+.cg-file{position:absolute;right:36px;top:50%;transform:translateY(-50%);opacity:0;
+  border:0;background:var(--sidebar-surface-secondary,#eee);color:inherit;border-radius:7px;
+  width:26px;height:26px;display:grid;place-items:center;cursor:pointer;z-index:3}
+a:hover>.cg-file,.cg-file:focus{opacity:1}
+a:not(:hover)>.cg-file:not(:focus){pointer-events:none}
+html.dark .cg-file{background:#383838}

@@ -1,0 +1,13 @@
+{
+  "manifest_version":3,
+  "name":"ChatGPT Addons · 会话夹",
+  "version":"1.0.0",
+  "description":"为 ChatGPT 侧栏增加本地会话夹、拖放整理和新聊天默认位置。",
+  "permissions":["storage"],
+  "background":{"service_worker":"worker.js"},
+  "content_scripts":[{
+    "matches":["https://chatgpt.com/*"],
+    "js":["model.js","sidebar.js"],
+    "css":["native.css"]
+  }]
+}
