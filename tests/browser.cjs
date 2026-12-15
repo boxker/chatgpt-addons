@@ -30,7 +30,7 @@ async function main(){
     const cdp=await ctx.newCDPSession(p)
     const {root}=await cdp.send('DOM.getDocument',{depth:-1,pierce:true})
     function find(node){
-      if(node.attributes?.includes(selector))return node.nodeId
+      if(node.nodeName==='BUTTON'&&node.attributes?.includes(selector))return node.nodeId
       for(const n of [...node.children||[],...node.shadowRoots||[]]){
         const match=find(n)
         if(match)return match
