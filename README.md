@@ -2,7 +2,7 @@
 
 [![Extension acceptance](https://github.com/boxker/chatgpt-addons/actions/workflows/test.yml/badge.svg)](https://github.com/boxker/chatgpt-addons/actions/workflows/test.yml)
 
-为桌面版 ChatGPT 增加本地分类，保留官方项目、搜索和最近对话。[设计与交互原型](docs/chatgpt-folders-design.html) 可单独下载体验。
+在桌面版 ChatGPT 右侧管理本地会话夹，保留官方项目、搜索和最近对话。[初版交互原型](docs/chatgpt-folders-design.html) 展示早期左侧布局。
 
 ## 安装
 
@@ -10,9 +10,12 @@
 2. 在 Edge 打开 `edge://extensions`，Chrome 打开 `chrome://extensions`。开启开发人员模式，点击「加载解压缩的扩展」，选择含 manifest.json 的 **extension** 文件夹。也可以使用 Actions 成功运行生成的附件，直接加载附件解压后的目录。
 3. 刷新已登录的 ChatGPT 网页，展开侧边栏。更新前先导出备份，再覆盖原目录，点扩展的重新加载并刷新网页。
 
-## v1.0.1 显示问题排查
+## v1.0.2 右侧会话夹
 
-点击浏览器扩展栏的绿色文件夹图标查看连接状态。网页未连接时，请检查站点访问权限并刷新已打开的标签页。若侧栏布局无法识别，点「打开会话夹」可使用独立面板。无账号 ID 或可识别头像时，点「选择本地分区」并为当前账号指定固定名称。旧版自动分区保持不变。
+- 窗口宽度达到 1180 CSS 像素时，右侧默认展开，聊天区域为会话夹留出 260 至 300 像素。点标题栏最右侧按钮收起，右边缘的文件夹按钮可以重新展开。
+- 较窄窗口下会话夹默认收起，点击右侧文件夹按钮临时展开。点击面板外或按 Esc 可收起。可从浏览器工具栏的绿色文件夹图标展开右栏。
+- 文件夹独立滚动。左侧置顶、最近和项目列表保持原布局。跨栏拖动时，将聊天停在右侧文件夹按钮上可以展开面板。
+- 若未连接，请检查站点访问权限并刷新 ChatGPT 网页。无法识别账号时，点「选择本地分区」，使用与上次相同的分区名。
 
 ## 使用
 
@@ -39,4 +42,4 @@ npx playwright install chromium
 node tests/browser.cjs
 ```
 
-Linux 无桌面时用 xvfb-run -a 运行浏览器测试。测试使用隔离的 Chromium 配置和拦截的模拟网页，绝不向 ChatGPT 发送测试消息。真实登录页仍需验证不同布局下的账号识别、原生项目拖放、临时聊天、侧栏折叠、深浅色与多标签页交错首发。
+Linux 无桌面时用 xvfb-run -a 运行浏览器测试。测试使用隔离的 Chromium 配置和拦截的模拟网页，绝不向 ChatGPT 发送测试消息。自动化覆盖置顶列表间距、右栏位置、宽窄屏切换、菜单、跨栏拖放与收起展开。真实登录页仍需验证不同布局下的账号识别、原生项目拖放、临时聊天、侧栏折叠、深浅色与多标签页交错首发。

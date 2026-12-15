@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Addons · 会话夹",
-  "version": "1.0.1",
-  "description": "为 ChatGPT 侧栏增加本地会话夹、拖放整理和新聊天默认位置。",
+  "version": "1.0.2",
+  "description": "为 ChatGPT 右侧栏增加本地会话夹、拖放整理和新聊天默认位置。",
   "permissions": [
     "storage"
   ],
