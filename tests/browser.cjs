@@ -43,7 +43,8 @@ async function main(){
     return [(model.border[0]+model.border[4])/2,(model.border[1]+model.border[5])/2]
   }
   const click=async s=>p.mouse.click(...await point(s))
-  p.on('dialog',d=>d.accept(d.type()==='prompt'?'Inbox':undefined))
+  const names=['Inbox','Work']
+  p.on('dialog',d=>d.accept(d.type()==='prompt'?names.shift():undefined))
   await click('新建第一个会话夹')
   await wait(s=>s?.def)
   await p.getByText('发送').click()
@@ -61,6 +62,40 @@ async function main(){
   await host.waitFor()
   assert.equal(await host.count(),1)
   assert.equal((await data()).chats.length,2)
+  await click('新建会话夹')
+  await wait(s=>s?.dirs.length===2)
+  const work=(await data()).dirs[1].id
+  const goHome=async()=>{
+    await p.evaluate(()=>{history.pushState({},'', '/');document.querySelector('textarea').focus()})
+    await p.waitForTimeout(1200)
+  }
+  const send=async id=>{
+    await p.evaluate(id=>{
+      document.querySelector('[data-testid=send-button]').onclick=()=>{
+        history.pushState({},'', '/c/'+id)
+        const link=document.createElement('a')
+        link.href='/c/'+id
+        link.textContent=id
+        document.querySelector('nav').append(link)
+      }
+    },id)
+    await p.getByText('发送').click()
+    await wait(s=>s?.chats.some(c=>c.id===id))
+  }
+  await goHome()
+  const [wx,wy]=await point('Work')
+  await p.mouse.move(wx,wy)
+  await p.mouse.click((await host.boundingBox()).x+280-6-36-14,wy)
+  await send('once')
+  assert.equal((await data()).chats[0].parent,work)
+  await goHome()
+  await send('normal')
+  assert.equal((await data()).chats[0].parent,(await data()).def)
+  await p.evaluate(()=>{document.querySelector('[data-user-id]').dataset.userId='other'})
+  await p.waitForTimeout(1500)
+  assert.equal(await host.count(),1)
+  await point('新建第一个会话夹')
+  console.log('One-shot, default reset, account isolation OK')
   console.log('MV3 load, create, first send, drag, persistence OK')
  }finally{await ctx.close()}
 }

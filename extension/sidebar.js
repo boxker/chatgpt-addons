@@ -171,10 +171,11 @@ function start(id){
 root.addEventListener('click',e=>{
   if(e.target===modal)return close()
   const b=e.target.closest('[data-act]')
-  if(!b||!state)return
+  if(!b||!state||!sameIdentity())return
   const id=menu.contains(b)?active:b.closest('[data-dir]')?.dataset.dir
   const chat=b.closest('[data-chat]')?.dataset.chat
   const d=dir(id), a=b.dataset.act
+  if(id&&!d){close();return notify('目录已变更，请重试')}
   close()
   switch(a){
     case 'settings':case 'options':return popup(b,id)
@@ -210,7 +211,11 @@ function clearDrag(){
   clearTimeout(hoverTime)
   hover=null
 }
-function stop(){clearDrag();drag=null}
+function stop(){
+  clearDrag()
+  drag=null
+  if(tree.querySelector('[data-preview]'))render()
+}
 tree.ondragstart=e=>{
   const row=e.target.closest('[draggable]')
   if(!row)return
@@ -243,7 +248,7 @@ tree.ondragover=tree.ondrop=e=>{
     hover=row
     if(id&&!dir(id).open&&side==='drop')hoverTime=setTimeout(()=>{
       // Insert children without replacing the node that originated the drag.
-      if(!drag||!row.isConnected||dir(id).open)return
+      if(!drag||!row.isConnected||dir(id).open||row.dataset.preview)return
       row.insertAdjacentHTML('afterend',rows(id,path(dir(id)).split(' / ').length))
       row.querySelector('.chev path').setAttribute('d',paths.down)
       row.querySelector('.main').setAttribute('aria-expanded','true')
@@ -286,10 +291,10 @@ function fingerprint(){
   const profile=document.querySelector(profileSelector)
   if(!profile)return ''
   const img=profile.querySelector('img')
-  const user=profile.dataset.userId||profile.dataset.accountId||
+  const user=profile.dataset.userId||profile.dataset.accountId||profile.querySelector('[data-user-id]')?.dataset.userId||
     (img?.src?.startsWith('https:')?img.src.split('?')[0]:'')
   const workspace=document.querySelector('[data-testid="workspace-switcher"],[data-workspace-id]')
-  if(!user)return ''
+  if(!user||/\/(default|placeholder)([-_]?avatar)?[.]/i.test(user))return ''
   return JSON.stringify([user,workspace?.dataset.workspaceId||workspace?.innerText?.trim()||profile.innerText.trim()])
 }
 function sameIdentity(){return identity&&identity===fingerprint()}
@@ -338,7 +343,7 @@ function scan(){
   }
   if(!state)return
   nav=document.querySelector('#history, #stage-slideover-sidebar nav, aside nav, nav[aria-label*="Chat"], nav[aria-label*="聊天"]')
-  if(!nav)return
+  if(!nav){host.remove();return}
   links=new Map()
   for(const a of nav.querySelectorAll('a[href]')){
     const id=folders.chatID(a.pathname)
