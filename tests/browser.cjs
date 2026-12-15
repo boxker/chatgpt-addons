@@ -6,9 +6,9 @@ async function main(){
  const ctx=await chromium.launchPersistentContext('',{headless:false,args:[
   '--disable-extensions-except='+path,'--load-extension='+path]})
  try{
-  await ctx.route('**/*',route=>route.fulfill({contentType:'text/html',body:`
-  <aside><nav><a href="/">新聊天</a><h2>最近对话</h2>
-  <a href="/c/old">旧聊天</a></nav></aside>
+  await ctx.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
+  <aside style="width:280px"><nav><a href="/">新聊天</a><h2>最近对话</h2>
+  <a style="display:block" href="/c/old">旧聊天</a></nav></aside>
   <button data-testid="accounts-profile-button" data-user-id="user">Personal</button>
   <textarea id="prompt-textarea"></textarea>
   <button data-testid="send-button" onclick="history.pushState({},'', '/c/new');document.querySelector('nav').insertAdjacentHTML('beforeend','<a href=/c/new>新会话</a>')">发送</button>`}))
@@ -26,7 +26,7 @@ async function main(){
     }
     throw Error('State check failed: '+fn)
   }
-  const click=async selector=>{
+  const point=async selector=>{
     const cdp=await ctx.newCDPSession(p)
     const {root}=await cdp.send('DOM.getDocument',{depth:-1,pierce:true})
     function find(node){
@@ -40,18 +40,28 @@ async function main(){
     assert.ok(nodeId,selector)
     const {model}=await cdp.send('DOM.getBoxModel',{nodeId})
     await cdp.detach()
-    await p.mouse.click((model.border[0]+model.border[4])/2,(model.border[1]+model.border[5])/2)
+    return [(model.border[0]+model.border[4])/2,(model.border[1]+model.border[5])/2]
   }
+  const click=async s=>p.mouse.click(...await point(s))
   p.on('dialog',d=>d.accept(d.type()==='prompt'?'Inbox':undefined))
   await click('新建第一个会话夹')
   await wait(s=>s?.def)
   await p.getByText('发送').click()
   await wait(s=>s?.chats[0]?.id==='new')
+  assert.equal((await data()).chats[0].title,'新会话')
+  const a=await p.locator('a[href="/c/old"]').boundingBox()
+  await p.mouse.move(a.x+3,a.y+5)
+  await p.mouse.down()
+  const [x,y]=await point('Inbox')
+  await p.mouse.move(x,y,{steps:15})
+  await p.mouse.move(x+1,y)
+  await p.mouse.up()
+  await wait(s=>s?.chats.length===2)
   await p.reload()
   await host.waitFor()
   assert.equal(await host.count(),1)
-  assert.equal((await data()).chats.length,1)
-  console.log('MV3 load, create, first send, persistence OK')
+  assert.equal((await data()).chats.length,2)
+  console.log('MV3 load, create, first send, drag, persistence OK')
  }finally{await ctx.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

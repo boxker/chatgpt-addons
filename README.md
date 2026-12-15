@@ -1,19 +1,38 @@
 # ChatGPT Addons · 会话夹
 
-在 ChatGPT Web 原有侧栏中整理会话，保留原生项目、搜索和最近对话。
+[![Extension acceptance](https://github.com/boxker/chatgpt-addons/actions/workflows/test.yml/badge.svg)](https://github.com/boxker/chatgpt-addons/actions/workflows/test.yml)
 
-## 体验交互原型
+为桌面版 ChatGPT 增加本地分类，保留官方项目、搜索和最近对话。[设计与交互原型](docs/chatgpt-folders-design.html) 可单独下载体验。
 
-下载 [会话夹设计方案与交互原型](docs/chatgpt-folders-design.html)，用 Chrome 或 Edge 打开。页面下方包含技术设计、数据边界与验收标准。当前使用模拟数据，刷新即可重置，尚未接入 ChatGPT。
+## 安装
 
-1. 点击示例问题，观察新聊天进入默认的「收件箱」。
-2. 悬停「平台工程」，点「＋」新建一次。再点普通「新聊天」，确认仍使用「收件箱」。
-3. 从最近对话拖动会话到文件夹，或通过菜单选择完整路径。将文件夹拖到另一文件夹中部可嵌套，拖到上下边缘可排序。
-4. 在文件夹「⋯」菜单更改默认目录。删除文件夹时保留原聊天，子目录上移一级。
+1. 下载 [main 分支 ZIP](https://github.com/boxker/chatgpt-addons/archive/refs/heads/main.zip)，解压并保留目录。
+2. 在 Edge 打开 `edge://extensions`，Chrome 打开 `chrome://extensions`。开启开发人员模式，点击「加载解压缩的扩展」，选择含 manifest.json 的 **extension** 文件夹。也可以使用 Actions 成功运行生成的附件，直接加载附件解压后的目录。
+3. 刷新已登录的 ChatGPT 网页，展开侧边栏。更新前先导出备份，再覆盖原目录，点扩展的重新加载并刷新网页。
 
-## 首版设计
+## 使用
 
-- 每个工作区可指定一个默认文件夹。仅在确认普通新会话创建成功后记录归属。
-- 单个会话只有一个目录，最多三级嵌套。已整理会话仍在最近对话中显示。
-- 计划采用 Manifest V3、TypeScript 和浏览器本地存储，按账号及工作区隔离。
-- 开发时优先验证登录环境下的侧栏挂载、新会话识别、账号切换及原生拖放兼容性。
+- 点「会话夹」旁的 ＋ 创建顶层目录。首次创建可设为默认，之后从目录的 ⋯ 菜单更改或取消。新建普通聊天并首次发送后自动归类。
+- 从目录行 ＋ 新建，或点「本次」临时指定位置。首发后恢复默认。项目、临时聊天和自定义 GPT 不在自动归类范围。
+- 从最近对话拖入目录，也可悬停聊天点移动按钮。文件夹中部接收子目录，边缘调整顺序，分组标题接收顶层目录。最多三级。误操作可在 5 秒内撤销，其他操作已写入时会拒绝覆盖。
+- 删除目录时子目录提升一级，直属聊天解除关联。原始聊天仍在 ChatGPT。网页已删除或归档的会话可能留有本地索引，可从目录中移出。
+- 分组 ⋯ 可导出和恢复 JSON。恢复必须匹配当前分区，确认后替换。备份含聊天标题、会话 ID 及目录，请妥善保存。
+
+## 数据和兼容性
+
+仅匹配 https://chatgpt.com/*，只申请 storage。没有外部服务器、网络请求或遥测。扩展不读取聊天正文、Cookie 和令牌。数据保存在当前浏览器本地，卸载、换配置文件或换设备可能丢失。
+
+依据网页提供的用户标识或头像路径、工作区标识或资料区域文字生成本地分区指纹。这不是官方身份接口，头像或界面变化可能使旧分区暂不可见。请避免多个账号共用一个浏览器配置。无法确认身份时暂停挂载。新建检测依赖普通首页的首发事件、新路由与侧栏链接同时匹配，未识别时可手动整理。仅同步已加载的标题。
+
+## 开发与验收
+
+直接加载原生 JavaScript，无生产依赖和构建步骤。model.js 管理目录与校验，worker.js 串行写入，sidebar.js 适配网页并渲染。使用 Node 22+。
+
+```sh
+node --test tests/model.test.js
+npm install --no-save playwright@1.56.1
+npx playwright install chromium
+node tests/browser.cjs
+```
+
+Linux 无桌面时用 xvfb-run -a 运行浏览器测试。测试使用隔离的 Chromium 配置和拦截的模拟网页，绝不向 ChatGPT 发送测试消息。真实登录页仍需验证不同布局下的账号识别、原生项目拖放、临时聊天、侧栏折叠、深浅色与多标签页交错首发。
