@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会话夹 · ChatGPT Addons 设计方案</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f5f5f3;color:#1c1d1c;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;background:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:6px 9px;line-height:1.5}button:hover{background:var(--hover,#eaeae8)}button:disabled{opacity:.35;cursor:default}button:focus-visible,a:focus-visible{outline:2px solid #41836b;outline-offset:1px}a{color:inherit;text-underline-offset:4px}svg{width:18px;height:18px;flex-shrink:0;vertical-align:middle;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.wrap{width:min(1120px,95%);margin:auto}header,.bar,.line,.top,.actions,.cap{display:flex;align-items:center;gap:8px}.grow{flex:1;min-width:0}header{padding:23px 0 18px;gap:12px}header b{font-size:18px;font-weight:600;letter-spacing:-.5px}.logo{background:#1e2522;color:white;border-radius:10px;width:34px;height:34px;display:grid;place-items:center}.logo svg{width:22px;height:22px}.tag{font-size:12px;color:#376c57;border:1px solid #d0e2d9;background:#eaf2ed;border-radius:6px;padding:2px 7px}header a{font-size:13px;text-decoration:none}header a:hover{text-decoration:underline}
+#demo{--paper:#fff;--side:#f9f9f9;--ink:#191919;--sub:#727272;--hover:#efefef;--sel:#e8e8e8;--edge:#e4e4e4;--lift:0 4px 18px #0001;--drop:#dcece5;--green:#26785a;position:relative;isolation:isolate;display:flex;background:var(--paper);color:var(--ink);height:clamp(592px,74vh,740px);border:1px solid var(--edge);border-radius:17px;overflow:hidden;box-shadow:0 8px 28px #0f191409,0 1px 3px #0f191405}
+#demo.dark{color-scheme:dark;--paper:#212121;--side:#171717;--ink:#eee;--sub:#adadad;--hover:#303030;--sel:#393939;--edge:#404040;--lift:0 4px 18px #0004;--green:#a0d4bb;--drop:#29463b}
+aside{display:flex;flex-direction:column;width:266px;max-width:87%;background:var(--side);padding:9px 9px 0;z-index:2;flex:none}aside.closed{display:none}.bar{padding:1px 4px 10px 10px}.bar strong{font-size:16px;font-weight:600}.ic{width:29px;height:29px;padding:0;flex-shrink:0}.ic svg{width:16px;height:16px}.bar .ic svg,.top .ic svg{width:19px;height:19px}
+#pane{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;flex:1}.row{border-radius:9px;padding:0 6px 0 10px;display:flex;align-items:center;gap:2px;min-height:36px;position:relative}.row:hover,.row:focus-within,.row.open{background:var(--hover)}.row.current{background:var(--sel)}.row button.main{padding:6px 0;flex:1;min-width:0;justify-content:flex-start;gap:9px;background:none;text-align:left}.main span,.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .op{display:none}.row:hover .op,.row:focus-within .op,.row.open .op,.row .op:focus{display:inline-flex}.row .ic:hover{background:var(--edge)}.row .op svg{width:16px}.row small,.cap{color:var(--sub);font-size:12px}.row small{padding:1px 5px;border:1px solid var(--edge);border-radius:5px;white-space:nowrap;font-size:11px}
+.cap{margin-top:14px;min-height:30px;gap:3px;padding:0 6px 0 10px;font-weight:500;font-size:13px}.cap>button:first-child{justify-content:flex-start;padding:4px 0;gap:4px;background:none}.cap>button:first-child svg{width:13px}.cap .ic{width:25px;height:25px}.folder .main svg{width:17px}.folder .main .chev{width:12px;margin-right:-4px;color:var(--sub)}.row.drop,.cap.drop{background:var(--drop);color:var(--green)}.row.before:before,.row.after:after{content:"";position:absolute;left:8px;right:8px;height:2px;background:var(--green)}.row.before:before{top:0}.row.after:after{bottom:0}
+.profile{margin-top:7px;border-top:1px solid var(--edge);padding:10px;display:flex;align-items:center;gap:10px;font-size:13px}.profile i{font-style:normal;background:#dfeae6;color:#345b4b;border-radius:100%;width:30px;height:30px;display:grid;place-items:center;font-size:12px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}.top{padding:13px 17px;font-weight:500;font-size:18px}.top span{color:var(--sub);font-weight:400;font-size:12px}.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 6% 6%}.stage h1{font-size:27px;line-height:1.4;letter-spacing:.2px;font-weight:500;margin:0 0 25px;text-align:center;overflow-wrap:anywhere}
+.composer{border:1px solid var(--edge);border-radius:26px;box-shadow:var(--lift);width:min(100%,655px);padding:13px 13px 10px 18px}.composer input,#query{background:none;outline:0;border:0;width:100%;padding:4px 0 16px;font-size:16px}.composer:focus-within{border-color:var(--sub)}.composer .line{gap:4px}.route{color:var(--sub);max-width:70%;padding:4px 6px;font-size:13px}.route svg{width:15px}.route svg:last-child{width:12px}.send{border-radius:50%;width:34px;height:34px;background:var(--ink);color:var(--paper);padding:0}.send:hover{opacity:.8;background:var(--ink)}.sample{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:20px}.sample button{font-size:13px;border-radius:22px;border:1px solid var(--edge);padding:7px 13px;color:var(--sub)}.sample button svg{width:15px}.note{font-size:12px;color:var(--sub);text-align:center;padding:10px 8px}.bubble{background:var(--hover);padding:10px 17px;border-radius:20px;align-self:flex-end;margin:0 0 22px;max-width:90%;overflow-wrap:anywhere}.activeStage{width:min(100%,655px);display:flex;flex-direction:column;flex:1;padding:8% 0 0}.activeStage strong{font-weight:500;display:flex;align-items:center;gap:7px}.activeStage p{color:var(--sub);margin:7px 0}
+#menu,.box{background:var(--paper);border:1px solid var(--edge);box-shadow:0 6px 30px #0002;border-radius:15px;padding:6px;overflow:auto;max-height:92%}#menu{position:absolute;z-index:6;width:209px}#menu button,.choice{display:flex;width:100%;justify-content:flex-start;gap:10px;padding:9px 10px}#menu svg,.choice svg{width:16px}.danger{color:#d34a3e}#menu hr{border:0;border-top:1px solid var(--edge);margin:4px}.shade{position:absolute;inset:0;display:grid;place-items:center;background:#0004;z-index:5}.box{width:min(392px,92%);padding:16px 18px}.box h3{font-size:17px;margin:0;font-weight:550}.box p{color:var(--sub);margin:9px 0;overflow-wrap:anywhere}.box input{margin:11px 0 6px;width:100%;background:none;border:1px solid var(--edge);outline:0;padding:9px 12px;border-radius:10px}.box input:focus{border-color:var(--sub)}.actions{justify-content:flex-end;margin-top:14px}.actions button{padding:7px 15px;border:1px solid var(--edge);border-radius:20px}.actions .yes{background:var(--ink);color:var(--paper)}.list{overflow:auto;max-height:285px}.choice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.choice.active{background:var(--sel)}#toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:15px;box-shadow:var(--lift);padding:10px 16px;z-index:7;max-width:95%;width:max-content;overflow-wrap:anywhere}#toast button{text-decoration:underline;padding:1px 6px;background:none}.error{color:#c84c42;font-size:12px}
+.guide{display:flex;align-items:center;gap:10px;padding:13px 2px 22px;color:#626862;font-size:13px}.guide b{color:#24593f;font-weight:500}.guide button{flex-shrink:0}.guide svg{width:15px}
+article{background:white;border-radius:17px;border:1px solid #e6e6e2;padding:38px clamp(18px,6vw,92px);margin-bottom:55px}article h1{font-weight:600;font-size:28px;letter-spacing:-.5px;margin:5px 0}article h2{margin:30px 0 12px;font-size:19px;font-weight:600;display:flex;align-items:baseline;gap:12px}article h2 small,article .k{color:#487860;font:500 13px/1.5 ui-monospace,monospace;letter-spacing:1px}article p,article li{font-size:15px;line-height:1.85;color:#454845;margin:7px 0}article ul{padding-left:20px}table{border-collapse:collapse;width:100%;line-height:1.8}td,th{padding:11px 13px;text-align:left;vertical-align:top;border-bottom:1px solid #eceeec}th{background:#f4f6f4;font-weight:500;color:#48534d}td:first-child{width:24%;font-weight:500}article a{color:#34644d}.refs{margin-top:30px;border-top:1px solid #ddd;padding-top:16px;font-size:13px;display:flex;flex-wrap:wrap;gap:12px}code{font-size:13px;overflow-wrap:anywhere} [hidden]{display:none!important}
+@media(max-width:740px){aside{position:absolute;inset:0 auto 0 0;box-shadow:10px 0 40px #0001}#veil{position:absolute;inset:0;background:#0003;z-index:1}header{gap:6px;flex-wrap:wrap}header b{font-size:15px}.logo{width:28px;height:28px}header .tag{display:none}.row .op{display:inline-flex}.row .add{display:none}.guide{align-items:flex-start}.stage h1{font-size:23px}.top span{display:none}.guide button{font-size:12px}.top{padding:12px}article{padding:20px 16px}td,th{padding:8px 5px}td:first-child{width:30%}.stage{padding:0 4% 5%}}
+@media(min-width:741px){#veil{display:none}}
+@media print{body{background:white}.wrap{width:100%}#demo{height:600px;break-after:page}article{padding:0;border:none}tr,h2{break-inside:avoid}h2{break-after:avoid}.guide,header button{display:none}}
+</style>
+<div class="wrap">
+<header><div class="logo" data-i="folders"></div><b>ChatGPT Addons · 会话夹</b><span class="tag">交互原型 v0.1</span><div class="grow"></div><a href="#spec">查看设计方案 ↓</a><button id="theme" title="切换原型明暗主题" aria-label="切换原型明暗主题"></button></header>
+<section id="demo" aria-label="会话夹交互演示">
+<div id="veil" hidden></div><aside><div class="bar"><strong class="grow">ChatGPT</strong><button class="ic" data-a="close" data-i="panel" title="收起侧边栏"></button></div>
+<div class="row"><button class="main" data-a="new" data-i="pen">新聊天</button></div>
+<div class="row"><button class="main" data-a="search" data-i="search">搜索聊天</button></div>
+<div id="pane"></div><div class="profile"><i>CH</i>演示账号</div></aside>
+<main><div class="top"><button class="ic" data-a="open" data-i="panel" title="展开侧边栏" hidden></button>ChatGPT<div class="grow"></div><span>本地演示 · 不会发送消息</span></div><div class="stage"></div><div class="note">仅用于体验会话归类，刷新页面可恢复示例数据。</div></main>
+<div id="menu" hidden></div><div id="modal" hidden class="shade"></div><div id="toast" role="status" hidden></div>
+</section>
+<div class="guide"><div class="grow"><b>试一试</b>　点击示例问题模拟发送，或把「最近对话」拖到会话夹。悬停文件夹，点「＋」临时指定位置，点「⋯」更改默认。</div><button id="reset" data-i="reset">重置演示</button></div>
+<article id="spec">
+<div class="k">BOXKER / CHATGPT-ADDONS　·　DESIGN 01</div>
+<h1>会话夹设计方案</h1>
+<p>普通新聊天自动放入常用文件夹。偶尔换个主题，直接从目标文件夹新建，下一次仍使用原来的默认位置。历史聊天随时拖入整理。</p>
+<h2><small>01</small>侧栏布局</h2>
+<p>在原生项目区之后、最近对话之前加入「会话夹」。没有项目区时，直接放在最近对话上方。演示省略了无关的原生入口，安装后保留原有布局与导航。整个分组可以折叠，跟随原侧栏滚动和收起。</p>
+<table><tr><th>位置</th><th>常态与交互</th></tr>
+<tr><td>分组标题</td><td>点标题折叠或展开，右侧「＋」新建顶层文件夹。首次安装无预置目录，显示「新建第一个会话夹」，创建时可勾选设为默认。</td></tr>
+<tr><td>文件夹</td><td>点击整行展开或收起。悬停或键盘聚焦显示「＋」和「⋯」。前者在此新建聊天，后者提供新建子文件夹、设为默认、重命名、移动和删除。只有默认目录带灰色「默认」标记。</td></tr>
+<tr><td>会话</td><td>子文件夹排在会话之前。会话按本机最近打开或加入时间倒序。标题单行省略，悬停看全名。选中态跟随当前会话，重新打开时定位到所在目录。</td></tr>
+<tr><td>原生最近对话</td><td>保留原始列表、搜索和菜单。已整理的会话仍可从最近对话打开，两处指向同一条记录。原生行悬停时增加「移至会话夹」按钮，避免修改官方菜单。</td></tr></table>
+<p>继承网页字体、主题和侧栏宽度。正文参考 14 px，行高 36 px，图标 16 px，每级缩进 16 px。只用浅灰底表示悬停和选中，拖入时高亮目标。首版不加入彩色分类、常驻计数或独立工具栏。</p>
+<h2><small>02</small>新会话如何确定归属</h2>
+<p>每个账号和工作区最多一个默认文件夹，可以取消。原型预置「收件箱」作为示例。展开目录、阅读旧会话和手动移动均不会更改默认设置。</p>
+<table><tr><th>入口</th><th>结果</th></tr>
+<tr><td>原生新聊天、快捷键或空白首页</td><td>对能识别的普通新聊天应用默认值。无默认时保持未归类。点击新聊天本身不写入任何记录。</td></tr>
+<tr><td>文件夹「＋」</td><td>启动普通新聊天，仅当前草稿指定该目录。输入框附近显示目标，支持改选文件夹或选择「本次不归类」。已有未发送草稿时，先提示保留草稿或放弃切换。</td></tr>
+<tr><td>发送第一条消息</td><td>发送时锁定本次选择。确认当前标签页确实创建出新的持久会话 ID 后，只写入一次。标题稍后由网页生成，再更新本地标题缓存。发送失败、放弃或跳转旧聊天不会生成空记录。</td></tr>
+<tr><td>多个标签页或目录变动</td><td>临时选择仅当前标签页有效。移动或改名后按同一目录 ID 归类。指定目录被删除时，显示未归类并提示重新选择，不擅自改投其他目录。</td></tr>
+<tr><td>排除场景</td><td>临时聊天、分享页、原生项目内聊天、自定义 GPT、分支会话和无法确认的新建流程不自动归类。打开旧链接、刷新或浏览器前进后退也不触发。仅对有稳定链接且属于当前账号的普通会话开放手动整理。</td></tr></table>
+<h2><small>03</small>移动、撤销与删除</h2>
+<ul><li><b>移动会话</b>　从最近对话或会话夹拖到目标文件夹。也可以用「移至会话夹」检索完整路径。每条会话只属于一个文件夹，重复移动到原位置无变化。「移出会话夹」仅解除关联。</li>
+<li><b>移动文件夹</b>　拖到目标中部成为子目录，拖到行上沿或下沿调整同级顺序，拖到分组标题返回顶层。菜单同时支持移至顶层或其他父级。悬停折叠目录约 500 毫秒自动展开，边缘滚动，Esc 取消。</li>
+<li><b>防止误操作</b>　首版建议最多三级，整棵子树一起校验。禁止移入自己或后代，禁止同级重名。删除时若产生同名冲突，需先改名。移动后提供 5 秒撤销，遇到其他标签页已修改同一记录时拒绝覆盖。</li>
+<li><b>删除目录</b>　确认框列出直属会话和子目录数。直属会话变为未归类，子目录连同内容提升一级。若删除的是默认目录，同时取消默认。插件没有删除、归档或分享原聊天的能力。</li></ul>
+<h2><small>04</small>实现方案与数据边界</h2>
+<p>首版面向 Chrome 和 Edge 桌面版。采用 Manifest V3、TypeScript、Vite 与原生 DOM。仅匹配 <code>https://chatgpt.com/*</code>，申请 <code>storage</code> 权限。页面适配、文件夹规则、扩展存储和界面分开维护。</p>
+<table><tr><th>模块</th><th>职责与约束</th></tr>
+<tr><td>页面适配</td><td>通过导航语义、可见会话链接和路由识别页面，局部观察侧栏重绘，确保只挂载一次。隔离样式，避免覆盖原站。只在插件目标区域接管放下动作，保留原生项目拖放。</td></tr>
+<tr><td>新建识别</td><td>同一标签页依次观察普通空白页、首发动作、新会话路由及可见会话链接。校验账号、工作区、时序和原有归属，任何信号矛盾都跳过写入。取消、切换会话或超时清除待处理状态。识别失败可从最近对话手动补放。</td></tr>
+<tr><td>本地数据</td><td>按账号和工作区分区。目录保存 ID、父 ID、名称和排序值。归属按会话 ID 唯一记录目录 ID、标题缓存和本地访问时间。设置保存默认目录 ID、展开状态、数据版本。会话链接由合法 ID 构建。</td></tr>
+<tr><td>并发与恢复</td><td>扩展后台按分区串行执行变更并验证版本，使用 <code>chrome.storage.local</code> 持久化，通过 <code>storage.onChanged</code> 更新其他标签页。写入失败恢复原状态。账号切换先清空界面，身份无法可靠确认时暂停显示和写入。</td></tr>
+<tr><td>标题与失效链接</td><td>仅在可见时同步改名。列表未加载不代表会话已删除。能明确观察到删除时清理对应索引，无法确认时允许用户手动移除失效引用。首版不扫描全部历史。</td></tr>
+<tr><td>隐私与可移植性</td><td>不读取消息正文、附件、Cookie 或令牌，不调用未公开的后台接口，不上传数据。标题可能包含敏感信息。文件夹仅保存在当前浏览器配置中，卸载可能丢失。建议首版提供手动 JSON 备份与恢复，仅含目录、归属和设置，导入前检查分区、版本、冲突并预览。</td></tr></table>
+<h2><small>05</small>开发顺序与验收</h2>
+<p><b>先验证网页兼容性。</b> 在实际登录环境验证侧栏挂载、账号和工作区区分、首发后 ID 识别及拖放冲突。无法验证身份时不展示旧数据。仅自动识别失效时保留手动归类。原型使用模拟数据，不代表这些集成已通过验证。</p>
+<table><tr><th>测试</th><th>通过标准</th></tr>
+<tr><td>默认与覆盖</td><td>设 A 为默认，在 B 中新建一次，再普通新建一次，结果依次为 B、A。空白草稿、旧会话和临时聊天都不入夹。</td></tr>
+<tr><td>移动与删除</td><td>同一会话从 A 移至 B，A 中消失、B 中仅一条，原链接可打开。移动父目录保留子树及默认值，非法目标不写入。删除后原聊天可访问。</td></tr>
+<tr><td>隔离与持久化</td><td>两个标签页分别指定不同目的地并交错发送，不串夹。刷新、重启保留归属。切换账号或工作区看不到原分区的标题和目录。</td></tr>
+<tr><td>界面回归</td><td>深浅色、侧栏收起重开、长标题和键盘操作均通过。网页局部重绘不重复挂载。插件失效或停用后，原生新建、搜索和项目拖放仍可用。</td></tr></table>
+<p>本演示可试用目录管理、模拟首发、拖放、搜索移动、撤销和深浅色。真实网站接入、跨标签页、持久化及备份均属于确认后的开发范围。暂缓跨设备同步、智能分类、批量操作及多标签归属。</p>
+<div class="refs">参考资料
+<a href="https://help.openai.com/en/articles/10169521-projects-in-chatgpt">ChatGPT Projects</a>
+<a href="https://chromewebstore.google.com/detail/bomelhjdgoihkdefdcpcmgmhhddogpfj">Chat Folders</a>
+<a href="https://chromewebstore.google.com/detail/ipljnmgkjiadlpkkfjbognpjmpadkpbl">ChatGPT Organizer</a>
+<a href="https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts">Chrome 内容脚本</a>
+<a href="https://developer.chrome.com/docs/extensions/reference/api/storage">Chrome 扩展存储</a>
+<a href="#">返回原型 ↑</a></div></article></div>
+<script>
+const $=s=>document.querySelector(s), pane=$('#pane'),menu=$('#menu'),modal=$('#modal'),toast=$('#toast'),demo=$('#demo'),stage=$('.stage')
+const paths={folders:'M2 9h7l2 2h11v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1ZM5 6V4h6l2 2h7v2',folder:'M2.5 6q0-2 2-2h5l2.5 3h7.5q2 0 2 2v9q0 2-2 2h-15q-2 0-2-2Z',pen:'M12 4H6Q3 4 3 7v11q0 3 3 3h11q3 0 3-3v-6M10 14l1-4 8-8 3 3-8 8Z',panel:'M5 3h14q3 0 3 3v12q0 3-3 3H5q-3 0-3-3V6q0-3 3-3M9 3v18',plus:'M5 12h14M12 5v14',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',right:'M9 5l7 7-7 7',down:'M5 9l7 7 7-7',more:'M5 12h.1M12 12h.1M19 12h.1',up:'M12 20V4M5 11l7-7 7 7',move:'M3 18V6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2h-5M2 14h11m-4-4 4 4-4 4',moon:'M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z',sun:'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',reset:'M3 4v6h6M3 10a9 9 0 1 1 1 7',check:'M4 12l5 5L20 6',x:'M6 6l12 12M18 6 6 18',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',chat:'M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4Z',star:'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z',top:'M3 5h18M12 21V9M7 14l5-5 5 5'}
+const i=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" '+(k==='more'?'style="stroke-width:3"':'')+'><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',i(el.dataset.i)))
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const icon=(a,k,l,cl='op')=>'<button class="ic '+cl+'" data-a="'+a+'" title="'+l+'" aria-label="'+l+'">'+i(k)+'</button>'
+const btn=(a,k,t,cl='')=>'<button class="'+cl+'" data-a="'+a+'">'+i(k)+'<span>'+esc(t)+'</span></button>'
+let s,seq=20,timer,backup,drag,hoverTimer,hoverId
+const folder=id=>s.fs.find(f=>f.id===id),chat=id=>s.cs.find(c=>c.id===id),kids=p=>s.fs.filter(f=>f.p===p)
+function chain(id){let a=[];while(id){const f=folder(id);if(!f)break;a.unshift(f);id=f.p}return a}
+const path=id=>chain(id).map(f=>f.name).join(' / '), depth=id=>chain(id).length, height=id=>1+Math.max(0,...kids(id).map(f=>height(f.id)))
+function expand(id){s.fold=false;chain(id).forEach(f=>f.open=true)}
+function sidebar(open){$('aside').classList.toggle('closed',!open);$('[data-a=open]').hidden=open;$('#veil').hidden=!open}
+function narrow(){return matchMedia('(max-width:740px)').matches}
+function reset(){
+s={def:'f1',draft:'',current:null,once:null,fold:false,recent:true,fs:[['f1','收件箱',null,true],['f2','平台工程',null,true],['f3','Kubernetes','f2',false],['f4','云成本',null,false],['f5','生活与旅行',null,false]].map(([id,name,p,open])=>({id,name,p,open})),cs:[['c1','多环境灰度发布方案','f2'],['c2','AKS 节点池扩容分析','f3'],['c3','项目版本清单怎么设计','f1'],['c4','十二月云资源账单核对',null],['c5','大理三日行程安排',null],['c6','节省计划使用率','f4'],['c7','卧室收纳柜尺寸','f5']].map(([id,name,p])=>({id,name,p}))};closeAll();hideToast();sidebar(true);render();pane.scrollTop=0}
+function chatrow(c,d=0){
+return '<div class="row '+(s.current===c.id?'current':'')+'" style="padding-left:'+(d?22+d*16:10)+'px" draggable="true" data-id="'+c.id+'" title="'+esc(c.name)+'">'+
+'<button class="main" data-a="read"><span>'+esc(c.name)+'</span></button>'+(d?icon('chatMenu','more','会话操作'):icon('move','move','移至会话夹'))+'</div>'}
+function tree(p,d){
+return kids(p).map(f=>'<div class="row folder" style="padding-left:'+(8+16*d)+'px" draggable="true" data-id="'+f.id+'" title="'+esc(path(f.id))+'"><button class="main" data-a="toggle">'+i(f.open?'down':'right').replace('<svg','<svg class="chev"')+i('folder')+'<span>'+esc(f.name)+'</span></button>'+(s.def===f.id?'<small>默认</small>':'')+icon('here','plus','在此新建聊天','op add')+icon('folderMenu','more','文件夹操作')+'</div>'+(f.open?tree(f.id,d+1)+s.cs.filter(c=>c.p===f.id).map(c=>chatrow(c,d+1)).join('')+(!kids(f.id).length&&!s.cs.some(c=>c.p===f.id)?'<button class="empty" data-id="'+f.id+'" data-a="here" style="margin-left:'+(32+16*d)+'px;font-size:12px;color:var(--sub)">在此新建聊天</button>':''):'')).join('')}
+function draw(){pane.innerHTML='<div class="cap" data-root><button data-a="fold" class="grow">会话夹'+i(s.fold?'right':'down')+'</button>'+icon('create','plus','新建顶层文件夹','')+'</div>'+(s.fold?'':tree(null,0)||btn('create','plus','新建第一个会话夹'))+'<div class="cap"><button class="grow" data-a="rec">最近对话'+i(s.recent?'down':'right')+'</button></div>'+(s.recent?s.cs.map(c=>chatrow(c)).join(''):'')}
+function render(){
+draw();const c=chat(s.current),dest=c?c.p:(s.once??s.def),label=dest?path(dest):(c?'未归类':s.once===''?'本次不归类':'选择会话夹')
+stage.innerHTML=(c?'<div class="activeStage"><div class="bubble">'+esc(c.name)+'</div><strong>'+i('chat')+'会话预览</strong><p>这条会话'+(c.p?'已归入「'+esc(path(c.p))+'」。':'还未归类。')+'可在下方更改位置。</p></div>':'<h1>今天有什么可以帮忙的？</h1>')+
+'<form class="composer"><input maxlength="100" id="message" autocomplete="off" aria-label="模拟消息" placeholder="'+(c?'继续这段对话':'有问题，尽管问')+'" value="'+esc(s.draft)+'"><div class="line"><button type="button" class="route" title="'+esc(label)+'" data-id="'+(c?c.id:'')+'" data-a="'+(c?'move':'route')+'">'+i('folder')+'<span class="ell">'+esc(label)+'</span>'+i('down')+'</button><div class="grow"></div><button type="submit" title="模拟发送" class="send">'+i('up')+'</button></div></form>'+
+(c?'':'<div class="sample">'+['梳理上线流程','分析云成本','规划云南行程'].map(t=>'<button data-a="sample">'+t+'</button>').join('')+'</div>')
+$('#message').oninput=e=>{hideToast();s.draft=e.target.value}
+$('.composer').onsubmit=e=>{e.preventDefault();send(s.draft)}
+}
+function send(name){
+hideToast();
+if(!name.trim()){ $('#message').focus();return }
+if(s.current){s.draft='';render();tell('继续聊天不会改变归属');return}
+const id='c'+seq++,p=(s.once??s.def)||null
+s.cs.unshift({id,name:name.trim(),p});s.current=id;s.once=null;s.draft='';if(p)expand(p);render();tell(p?'已放入「'+path(p)+'」':'新会话未归类')
+}
+function hideToast(){clearTimeout(timer);toast.hidden=true;backup=null}
+function tell(msg,old){hideToast();backup=old;toast.innerHTML=esc(msg)+(old?' <button data-a="undo">撤销</button>':'');toast.hidden=false;timer=setTimeout(hideToast,5000)}
+function closeAll(){menu.hidden=modal.hidden=true;$('.row.open')?.classList.remove('open');modal.innerHTML=''}
+function box(title,html){closeAll();modal.hidden=false;modal.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="line"><h3 class="grow">'+esc(title)+'</h3>'+icon('cancel','x','关闭','')+'</div>'+html+'</div>';(modal.querySelector('input')||modal.querySelector('button')).focus()}
+function pop(b,id,f){
+const row=b.closest('.row');row.classList.add('open')
+menu.dataset.id=id;menu.innerHTML=f?btn('here','pen','在此新建聊天')+(depth(id)<3?btn('create','plus','新建子文件夹'):'')+btn('default','star',s.def===id?'取消默认':'设为默认')+'<hr>'+btn('rename','pen','重命名')+btn('move','move','移动文件夹')+'<hr>'+btn('remove','trash','删除文件夹','danger'):btn('move','move','移至会话夹')+btn('unfile','x','移出会话夹')
+menu.hidden=false;const r=demo.getBoundingClientRect(),a=b.getBoundingClientRect()
+menu.style.left=Math.max(6,Math.min(a.right-r.left+4,r.width-menu.offsetWidth-10))+'px';menu.style.top=Math.max(4,Math.min(a.top-r.top,r.height-menu.offsetHeight-8))+'px';menu.querySelector('button').focus()
+}
+const actions=t=>'<div class="error"></div><div class="actions"><button type="button" data-a="cancel">取消</button><button class="yes" type="submit">'+t+'</button></div>'
+const collision=(p,name,id)=>kids(p).some(f=>f.id!==id&&f.name===name)
+function edit(parent,id){
+let f=folder(id),p=f?f.p:parent||null
+box(f?'重命名':'新建'+(p?'子':'')+'文件夹','<form><input id="name" aria-label="文件夹名称" placeholder="文件夹名称" maxlength="36" value="'+esc(f?.name||'')+'">'+(!s.fs.length?'<label><input type="checkbox" id="first" style="width:auto"> 设为默认</label>':'')+actions(f?'保存':'创建')+'</form>')
+$('#name').select();$('#modal form').onsubmit=e=>{e.preventDefault();let name=$('#name').value.trim();if(!name||collision(p,name,id)){$('.error').textContent=name?'同级已有此名称':'请输入名称';return}
+if(f)f.name=name;else{let key='f'+seq++;s.fs.push({id:key,name,p,open:true});expand(p);if($('#first')?.checked)s.def=key}
+closeAll();hideToast();render()}
+}
+function remove(id){
+const f=folder(id),n=kids(id).length,m=s.cs.filter(c=>c.p===id).length
+box('删除「'+f.name+'」？','<form><p>'+m+' 条直属会话将移出会话夹，'+n+' 个子文件夹将上移一级。'+(s.def===id?'默认设置也将取消。':'')+'原聊天全部保留。</p>'+actions('删除')+'</form>')
+$('#modal form').onsubmit=e=>{e.preventDefault();if(kids(id).some(k=>collision(f.p,k.name,id))){$('.error').textContent='上移后存在同名文件夹，请先重命名';return}
+const old=structuredClone(s);kids(id).forEach(k=>k.p=f.p);s.cs.forEach(c=>{if(c.p===id)c.p=null});s.fs=s.fs.filter(x=>x!==f);if(s.def===id)s.def=null;if(s.once===id)s.once='';closeAll();render();tell('已删除文件夹，原聊天已保留',old)}
+}
+function blocked(id,p){
+if(!folder(id))return ''
+if(chain(p).some(x=>x.id===id))return '不能移入自己或子目录'
+if(depth(p)+height(id)>3)return '最多支持三级目录'
+if(collision(p,folder(id).name,id))return '目标已有同名文件夹'
+return ''}
+function move(id,p,rel,side){
+closeAll();const f=folder(id),item=f||chat(id),err=blocked(id,p)
+if(err){tell(err);return}
+if(item.p===p&&!rel||rel===id)return
+const old=structuredClone(s);item.p=p
+if(f){s.fs=s.fs.filter(x=>x!==item);if(rel)s.fs.splice(s.fs.indexOf(folder(rel))+(side==='after'?1:0),0,item);else s.fs.push(item)}
+else s.cs=[item,...s.cs.filter(x=>x!==item)]
+if(p||f)expand(p);render();tell(rel?'已调整文件夹位置':p?'已移至「'+path(p)+'」':f?'已移至顶层':'已移出会话夹',old)
+}
+function pick(id,mode){
+const search=mode==='search',route=mode==='route',f=folder(id),current=route?s.once??s.def:(f||chat(id))?.p
+box(search?'搜索聊天':route?'本次新聊天':f?'移动文件夹':'移至会话夹','<input placeholder="'+(search?'搜索示例标题':'搜索文件夹路径')+'" aria-label="搜索" id="find"><div class="list"></div>')
+function list(){
+const q=$('#find').value.trim().toLowerCase()
+const flatten=p=>kids(p).flatMap(x=>[x,...flatten(x.id)])
+let data=search?s.cs.map(c=>[c.id,c.name]):[[null,f?'顶层':route?'本次不归类':'移出会话夹'],...flatten(null).map(x=>[x.id,path(x.id)])]
+$('.list').innerHTML=data.filter(([k,t])=>t.toLowerCase().includes(q)).map(([k,t])=>{
+const reason=search?'':blocked(id,k),active=!search&&(current||null)===k
+return '<button data-a="choose" data-key="'+(k||'')+'" class="choice '+(active?'active':'')+'" title="'+esc(reason||t)+'" '+(reason?'disabled':'')+'>'+i(search?'chat':k?'folder':f?'top':'x')+'<span class="grow" style="text-align:left">'+esc(t)+'</span>'+(active?i('check'):'')+'</button>'}).join('')||'<p>没有匹配的结果</p>'
+}
+list();$('#find').oninput=list;$('.list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.key;closeAll();if(search)go(k);else if(route){hideToast();s.once=k;render();$('#message').focus()}else move(id,k||null)}
+}
+function go(id,once=null){
+if(s.draft.trim()){box('保留当前草稿？','<p>切换后会清空尚未发送的内容。</p><div class="actions"><button data-a="cancel">保留草稿</button><button id="discard" class="yes">放弃并切换</button></div>');$('#discard').onclick=()=>{closeAll();s.draft='';go(id,once)};return}
+hideToast();s.current=id;s.once=once;const c=chat(id);if(c){if(c.p)expand(c.p);s.cs=[c,...s.cs.filter(x=>x!==c)]}render();if(narrow())sidebar(false);if(!c)$('#message').focus()
+}
+demo.addEventListener('click',e=>{
+const b=e.target.closest('[data-a]');if(e.target===modal||e.target.id==='veil'){if(e.target.id==='veil')sidebar(false);closeAll();return}
+if(!b){if(!e.target.closest('#menu')){menu.hidden=true;$('.row.open')?.classList.remove('open')}return}
+const a=b.dataset.a,id=b.closest('[data-id]')?.dataset.id||null
+if(a==='choose')return
+closeAll()
+switch(a){
+case 'open':sidebar(true);break;case 'close':sidebar(false);break
+case 'fold':s.fold=!s.fold;draw();break;case 'rec':s.recent=!s.recent;draw();break
+case 'toggle':folder(id).open=!folder(id).open;draw();break
+case 'folderMenu':case 'chatMenu':pop(b,id,a==='folderMenu');break
+case 'create':edit(id);break;case 'rename':edit(null,id);break;case 'remove':remove(id);break
+case 'default':s.def=s.def===id?null:id;render();tell(s.def?'新聊天默认放入「'+path(id)+'」':'已取消默认会话夹');break
+case 'move':case 'route':case 'search':pick(id,a);break
+case 'unfile':move(id,null);break
+case 'read':go(id);break;case 'here':go(null,id);break;case 'new':go(null);break
+case 'sample':send(b.textContent);break;case 'undo':if(backup){s=backup;render();hideToast()}break
+}
+})
+function clearDrop(){pane.querySelectorAll('.before,.after,.drop').forEach(r=>r.classList.remove('before','after','drop'))}
+function stopDrag(){clearDrop();clearTimeout(hoverTimer);hoverId=null;drag=null}
+pane.ondragstart=e=>{let r=e.target.closest('[draggable]');if(!r)return;drag=r.dataset.id;e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move';menu.hidden=true}
+function target(e){let r=e.target.closest('.folder,[data-root]');if(!r||!drag)return
+let id=r.dataset.id;if(!id&&!folder(drag))return
+let ratio=(e.clientY-r.getBoundingClientRect().top)/r.offsetHeight
+let side=id&&folder(drag)?(ratio<.23?'before':ratio>.77?'after':'drop'):'drop'
+let p=side==='drop'?id||null:folder(id).p
+return {r,id,side,p,err:blocked(drag,p)}}
+pane.ondragover=e=>{clearDrop();const t=target(e);if(!t||t.err){clearTimeout(hoverTimer);hoverId=null;return}
+e.preventDefault();e.dataTransfer.dropEffect='move';t.r.classList.add(t.side)
+if(hoverId!==t.p){clearTimeout(hoverTimer);hoverId=t.p;if(t.p&&!folder(t.p).open)hoverTimer=setTimeout(()=>{if(drag&&folder(t.p)){const r=t.r;folder(t.p).open=true;const d=depth(t.p);r.querySelector('.main .chev path')?.setAttribute('d',paths.down);r.insertAdjacentHTML('afterend',tree(t.p,d)+s.cs.filter(c=>c.p===t.p).map(c=>chatrow(c,d)).join(''))}},500)}
+const b=pane.getBoundingClientRect();if(e.clientY<b.top+28)pane.scrollTop-=8;else if(e.clientY>b.bottom-28)pane.scrollTop+=8}
+pane.ondrop=e=>{e.preventDefault();const t=target(e);if(t)move(drag,t.p,t.side==='drop'?null:t.id,t.side);stopDrag()}
+pane.ondragleave=e=>{if(!pane.contains(e.relatedTarget)){clearDrop();clearTimeout(hoverTimer);hoverId=null}}
+document.addEventListener('dragend',stopDrag)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){stopDrag();closeAll()}})
+$('#theme').onclick=()=>{$('#theme').innerHTML=i(demo.classList.toggle('dark')?'sun':'moon')};$('#theme').innerHTML=i('moon')
+$('#reset').onclick=reset;reset()
+</script></html>
