@@ -43,7 +43,7 @@ async function main(){
     return [(model.border[0]+model.border[4])/2,(model.border[1]+model.border[5])/2]
   }
   const click=async s=>p.mouse.click(...await point(s))
-  const names=['Inbox','Work']
+  const names=['Inbox','Work','Local','Private']
   p.on('dialog',d=>d.accept(d.type()==='prompt'?names.shift():undefined))
   await click('新建第一个会话夹')
   await wait(s=>s?.def)
@@ -95,6 +95,30 @@ async function main(){
   await p.waitForTimeout(1500)
   assert.equal(await host.count(),1)
   await point('新建第一个会话夹')
+  // Initials-only profile, different sidebar layout, no nav tag.
+  await p.evaluate(()=>{
+    document.querySelector('[data-user-id]').remove()
+    document.querySelector('aside').outerHTML='<div id="stage-slideover-sidebar"><a href="/c/old">聊天</a></div>'
+  })
+  await p.locator('#stage-slideover-sidebar #cg-folders').waitFor()
+  await click('选择本地分区')
+  await p.waitForTimeout(350)
+  await click('新建第一个会话夹')
+  await p.waitForTimeout(350)
+  await point('Private')
+  await click('退出本地分区')
+  await point('选择本地分区')
+  await p.evaluate(()=>document.querySelector('#stage-slideover-sidebar').remove())
+  await host.waitFor({state:'detached'})
+  const result=await worker.evaluate(async()=>{
+    const [t]=await chrome.tabs.query({active:true,currentWindow:true})
+    return chrome.tabs.sendMessage(t.id,{foldersUI:'open'})
+  })
+  assert.ok(result.message)
+  await host.waitFor()
+  await p.getByText('关闭面板 ×').click()
+  await host.waitFor({state:'detached'})
+  console.log('Fallback profile, non-nav sidebar, manual partition and toolbar panel OK')
   console.log('One-shot, default reset, account isolation OK')
   console.log('MV3 load, create, first send, drag, persistence OK')
  }finally{await ctx.close()}

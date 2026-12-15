@@ -21,6 +21,22 @@ button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;backgroun
 .choice{overflow:hidden;text-overflow:ellipsis}
 `
 const host=document.createElement('div')
+let floating=false, manual=null, manualContext=''
+host.style.cssText='min-width:0;flex-shrink:0;width:100%;display:block'
+const panel=document.createElement('div')
+panel.style.cssText='position:fixed;top:64px;left:16px;width:min(290px,92vw);max-height:78vh;overflow:auto;border-radius:15px;background:var(--main-surface-primary,Canvas);color:CanvasText;box-shadow:0 4px 26px #0003;padding:8px;z-index:2147483500;color-scheme:inherit'
+const panelClose=document.createElement('button')
+panelClose.textContent='关闭面板 ×'
+panelClose.style.cssText='display:block;margin-left:auto;padding:4px 10px;font-size:13px'
+panelClose.onclick=()=>{floating=false;panel.remove();scan()}
+panel.append(panelClose)
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if(!msg?.foldersUI)return
+  if(msg.foldersUI==='open'){floating=true;scan()}
+  reply({message:!identity?'未识别账号。打开会话夹后可选择本地分区。':
+    !state?'数据未载入，请刷新 ChatGPT 页面。':floating?'独立面板已打开。':
+    host.getClientRects().length?'已连接当前页面。可打开独立面板。':'未检测到展开的侧栏，可使用独立面板。'})
+})
 host.id='cg-folders'
 const root=host.attachShadow({mode:'closed'})
 root.innerHTML='<style>'+css+'</style><div id="demo"><div id="tree"></div><div id="menu" hidden></div><div class="shade" hidden></div><div id="toast" role="status" hidden></div></div>'
@@ -83,7 +99,7 @@ function rows(parent,n){
 function render(){
   if(!state)return
   const target=dir(once??state.def)
-  tree.innerHTML='<div class="cap" data-root>'+btn('fold',state.fold?'right':'down','会话夹','grow')+
+  tree.innerHTML=(manual?btn('lock','x','退出本地分区','choice'):'')+'<div class="cap" data-root>'+btn('fold',state.fold?'right':'down','会话夹','grow')+
     btn('create','plus','新建会话夹','ic')+btn('settings','more','备份与恢复','ic')+'</div>'+
     (ordinary()&&state.dirs.length?btn('route','folder','本次 · '+(target?target.name:'不归类'),'choice'):'')+
     (state.fold?'':state.dirs.length?rows(null,0):btn('create','plus','新建第一个会话夹'))
@@ -156,7 +172,7 @@ function restore(){
   input.click()
 }
 function start(id){
-  const trigger=nav.querySelector('[data-testid="create-new-chat-button"],a[href="/"]')
+  const trigger=(nav||document).querySelector('[data-testid="create-new-chat-button"],a[href="/"]')
   if(!ordinary()&&!trigger)return notify('请先打开普通新聊天')
   if(!ordinary()){
     if(editor()?.querySelector('p:not(:empty):not(:has(>br:only-child))')&&!confirm('切换可能丢失当前草稿，继续？'))return
@@ -171,6 +187,8 @@ function start(id){
 root.addEventListener('click',e=>{
   if(e.target===modal)return close()
   const b=e.target.closest('[data-act]')
+  if(b?.dataset.act==='unlock')return unlock()
+  if(b?.dataset.act==='lock'){manual=null;scan();return}
   if(!b||!state||!sameIdentity())return
   const id=menu.contains(b)?active:b.closest('[data-dir]')?.dataset.dir
   const chat=b.closest('[data-chat]')?.dataset.chat
@@ -287,7 +305,7 @@ document.addEventListener('keydown',e=>{
 },true)
 window.addEventListener('popstate',()=>{pending=null;once=undefined})
 const profileSelector='[data-testid="accounts-profile-button"],[data-testid="profile-button"],button[aria-label="Open profile menu"],button[aria-label="打开个人资料菜单"]'
-function fingerprint(){
+function automaticIdentity(){
   const profile=document.querySelector(profileSelector)
   if(!profile)return ''
   const img=profile.querySelector('img')
@@ -297,6 +315,24 @@ function fingerprint(){
   if(!user||/\/(default|placeholder)([-_]?avatar)?[.]/i.test(user))return ''
   return JSON.stringify([user,workspace?.dataset.workspaceId||workspace?.innerText?.trim()||profile.innerText.trim()])
 }
+// Never silently mix unidentified users in one shared bucket.
+function contextLabel(){
+  const profile=document.querySelector(profileSelector)
+  const workspace=document.querySelector('[data-testid="workspace-switcher"],[data-workspace-id]')
+  return JSON.stringify([profile?.innerText,workspace?.dataset.workspaceId,workspace?.innerText])
+}
+function fingerprint(){
+  const token=automaticIdentity()
+  if(manual && (contextLabel()!==manualContext || token))manual=null
+  return token||manual||''
+}
+function unlock(){
+  const name=prompt('网页未提供稳定账号标识。请输入本机分区名称（每个账号及工作区使用不同名称）。刷新后需再次输入相同名称。分区名不是密码。')
+  if(!name?.trim())return
+  manualContext=contextLabel()
+  manual='manual:'+name.trim()
+  scan()
+}
 function sameIdentity(){return identity&&identity===fingerprint()}
 function titleOf(a){
   return (a.querySelector('[dir="auto"],.truncate')?.textContent||a.textContent||'新聊天').trim().slice(0,500)
@@ -304,6 +340,7 @@ function titleOf(a){
 function clear(){
   host.remove()
   document.querySelectorAll('.cg-file').forEach(b=>b.remove())
+  tree.replaceChildren()
   state=key=pending=lastPath=switching=null
   links.clear()
   once=undefined
@@ -333,30 +370,57 @@ function decorate(a,id){
   }
   a.append(b)
 }
+function findSidebar(){
+  const visible=el=>el.getClientRects().length&&el.getBoundingClientRect().width>140
+  const roots=Array.from(document.querySelectorAll(
+    '#stage-slideover-sidebar, #sidebar, [data-testid="sidebar"], [data-testid="history-sidebar"], aside, nav, [role="navigation"], #history'))
+    .filter(el=>visible(el)&&!el.closest('main,article'))
+  return roots.find(el=>el.querySelector('a[href^="/c/"]'))||
+    roots.find(el=>el.matches('#stage-slideover-sidebar,#sidebar,#history,[data-testid="sidebar"],[data-testid="history-sidebar"]')||
+      el.querySelector('a[href="/"],[data-testid="create-new-chat-button"]'))||
+    roots.find(el=>el.matches('aside,nav[aria-label*="Chat"],nav[aria-label*="聊天"]'))
+}
+function place(){
+  if(floating){
+    if(!panel.isConnected)document.body.append(panel)
+    if(host.parentElement!==panel)panel.append(host)
+    return
+  }
+  if(!nav){host.remove();return}
+  const first=links.values().next().value
+  const heading=Array.from(nav.querySelectorAll('h2,h3,[role="heading"],[data-testid="history-title"]'))
+    .find(h=>/^(最近对话|最近聊天|你的聊天|聊天记录|最近|Recents|Your chats|Chats)$/i.test(h.textContent.trim()))
+  const anchor=heading?.closest('button,[role="button"]')||heading||
+    first?.closest('ol,ul')||first?.closest('li')||first?.closest('[data-testid^="history-item"]')||first
+  if(anchor&&nav.contains(anchor)&&anchor!==nav){
+    if(host.nextElementSibling!==anchor)anchor.before(host)
+  }else if(!nav.contains(host)){
+    const target=nav.querySelector('nav,[role="navigation"]')||nav
+    target.prepend(host)
+  }
+}
 function scan(){
   const token=fingerprint()
   if(token!==identity){
     clear()
     identity=token
     if(token)load(token)
-    return
   }
-  if(!state)return
-  nav=document.querySelector('#history, #stage-slideover-sidebar nav, aside nav, nav[aria-label*="Chat"], nav[aria-label*="聊天"]')
-  if(!nav){host.remove();return}
+  nav=findSidebar()
   links=new Map()
-  for(const a of nav.querySelectorAll('a[href]')){
+  for(const a of nav?.querySelectorAll('a[href]')||[]){
     const id=folders.chatID(a.pathname)
     if(!id||a.origin!==location.origin)continue
     links.set(id,a)
-    decorate(a,id)
+    if(state)decorate(a,id)
   }
-  const first=links.values().next().value
-  const heading=Array.from(nav.querySelectorAll('h2,h3,[role="heading"]')).find(h=>/^(最近对话|最近聊天|你的聊天|聊天记录|Recents|Your chats|Chats)$/i.test(h.textContent.trim()))
-  const anchor=heading||first?.closest('ol,ul')||first?.closest('li')||first
-  if(anchor && host.nextElementSibling!==anchor)anchor.before(host)
-  else if(!anchor&&!nav.contains(host))nav.append(host)
+  place()
   $('#demo').classList.toggle('dark',document.documentElement.classList.contains('dark')||getComputedStyle(document.documentElement).colorScheme==='dark')
+  if(!state){
+    if(!token)tree.innerHTML='<div class="cap">会话夹</div>'+btn('unlock','folder','选择本地分区','choice')
+    else tree.textContent='正在加载会话夹…'
+    return
+  }
   const current=location.pathname+location.search
   if(current!==lastPath){
     if(ordinary()){switching=null;pending=null}
@@ -391,8 +455,8 @@ function schedule(){
 const observer=new MutationObserver(schedule)
 observer.observe(document.body,{subtree:true,childList:true,characterData:true})
 const poll=setInterval(()=>{
-  if(!chrome.runtime?.id){observer.disconnect();clearInterval(poll);clear();return}
-  if(location.pathname+location.search!==lastPath||!host.isConnected||!sameIdentity())schedule()
+  if(!chrome.runtime?.id){panel.remove();observer.disconnect();clearInterval(poll);clear();return}
+  if(location.pathname+location.search!==lastPath||!host.isConnected||identity!==fingerprint()||(!floating&&!host.getClientRects().length))schedule()
 },1000)
 scan()
 })()
